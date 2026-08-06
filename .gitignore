@@ -1,0 +1,9 @@
+.venv/
+build/
+dist/
+__pycache__/
+*.pyc
+*.exe
+Message Sender.png
+GithHub上传操作.md
+Message Sender.spec
