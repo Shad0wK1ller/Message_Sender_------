@@ -23,7 +23,6 @@
 - [🌐 多语言切换 / Language Switching](#-多语言切换--language-switching)
 - [🐛 常见问题 / FAQ](#-常见问题--faq)
 - [📂 文件说明 / File Structure](#-文件说明--file-structure)
-- [🔧 打包信息 / Build Information](#-打包信息--build-information)
 - [📄 许可证 / License](#-许可证--license)
 
 ---
@@ -84,7 +83,42 @@
 - Click **【Yes】** → Choose your own `.txt` message file
 - Click **【No】** → Use the default message file
 
+
+### 4.源码运行方式 / Run from Source
+
+**1. 克隆项目 / Clone the project**
+```bash
+git clone git@github.com:Shad0wK1ller/Message_Sender.git
+cd Message_Sender
+```
+
+**2. 创建虚拟环境（推荐）/ Create virtual environment (recommended)**
+```bash
+python -m venv .venv
+.venv\Scripts\activate          # Windows
+source .venv/bin/activate       # Mac / Linux
+```
+
+**3. 安装依赖 / Install dependencies**
+```bash
+pip install -r requirements.txt
+```
+
+**4. 运行程序 / Run the program**
+```bash
+python message.py
+```
+
+### 直接运行 EXE（无需 Python）/ Run EXE directly (No Python required)
+
+- 双击 `Message Sender.exe` 即可运行
+- 右键 → **以管理员身份运行**（全局快捷键需要管理员权限）
+- Double-click `Message Sender.exe` to run
+- Right-click → **Run as administrator** (global hotkeys require admin privileges)
+
 ---
+
+
 
 ## 🎮 主界面预览 / Main Interface
 
@@ -284,7 +318,6 @@
 
 ---
 
-## 🔧 打包信息 / Build Information
 
 **中文**：本项目使用 PyInstaller 打包为独立可执行文件，无需安装 Python 环境即可运行。
 
