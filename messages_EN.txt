@@ -1,0 +1,25 @@
+# English Message Example - 20 Greetings
+# One message per line, lines starting with # are comments
+
+Hello! Nice to meet you! 😊
+Hi there! How's your day going? 🌸
+Hey! Long time no see, how have you been? 👋
+Good morning! Have a great day ahead! 🌅
+Good afternoon! Take a break, you've earned it! ☕
+Good evening! Did you have a good day? 🌙
+Hello! How can I help you today? 🤝
+Nice to meet you! Hope we can be friends! 🌟
+Thank you for your help! I really appreciate it! 🙏
+Have a wonderful day! 🌈
+Hello! The weather is lovely today! ☀️
+Hey! You have a great smile! 😄
+Hi! It's great to chat with you! 💬
+Greetings! Wishing you all the best! 🍀
+Hey there! Any news lately? ✨
+Hello! Welcome to our family! 🏠
+Good morning! Stay energetic today! 💪
+Good afternoon! Enjoy this beautiful afternoon! 🌿
+Good evening! Sweet dreams to you! 🌙
+Grateful to meet you! Wishing you happiness every day! ❤️
+
+# Total 20 greeting messages, some with emojis
