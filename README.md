@@ -21,7 +21,6 @@
 - [🌐 多语言切换 / Language Switching](#-多语言切换--language-switching)
 - [🐛 常见问题 / FAQ](#-常见问题--faq)
 - [📂 文件说明 / File Structure](#-文件说明--file-structure)
-- [🔧 打包信息 / Build Information](#-打包信息--build-information)
 - [📄 许可证 / License](#-许可证--license)
 
 ---
@@ -282,17 +281,7 @@
 
 ---
 
-## 🔧 打包信息 / Build Information
 
-**中文**：本项目使用 PyInstaller 打包为独立可执行文件，无需安装 Python 环境即可运行。
-
-**English**: This project is packaged as a standalone executable using PyInstaller. No Python environment is required to run it.
-
-```bash
-pyinstaller --onefile --windowed --name="Message Sender" --add-data "messages_ZH.txt;." --add-data "messages_EN.txt;." --hidden-import=keyboard --hidden-import=win32gui --hidden-import=win32con --hidden-import=win32process --collect-all keyboard --collect-all pyautogui --collect-all pyperclip --collect-all pywin32 message.py
-```
-
----
 
 ## 📄 许可证 / License
 
