@@ -1,5 +1,7 @@
 # Message Sender
 
+智能消息发送器 - 批量发送预设消息的自动化工具
+
 ## 📖 简介 / Introduction
 
 **中文**：Message Sender 是一款基于 Python + Tkinter 的自动化消息发送工具，支持批量发送预设消息、随机发送、循环模式、窗口输入框定位、全局快捷键控制等功能。
@@ -289,7 +291,7 @@
 **English**: This project is packaged as a standalone executable using PyInstaller. No Python environment is required to run it.
 
 ```bash
-pyinstaller --onefile --windowed --name="Message Sender" --add-data "messages_ZH.txt;." --add-data "messages_EN.txt;." --hidden-import=keyboard --hidden-import=win32gui --hidden-import=win32con --hidden-import=win32process --collect-all keyboard --collect-all pyautogui --collect-all pyperclip --collect-all pywin32 message.py
+pyinstaller --onefile --windowed --name="Message Sender" --icon="Message-Sender.ico" --add-data "messages_ZH.txt;." --add-data "messages_EN.txt;." --hidden-import=keyboard --hidden-import=win32gui --hidden-import=win32con --hidden-import=win32process --collect-all keyboard --collect-all pyautogui --collect-all pyperclip --collect-all pywin32 message.py
 ```
 
 ---
@@ -302,4 +304,4 @@ pyinstaller --onefile --windowed --name="Message Sender" --add-data "messages_ZH
 
 ---
 
-*最后更新 / Last Updated: 2026-08-05*
+*最后更新 / Last Updated: 2026-08-06*
