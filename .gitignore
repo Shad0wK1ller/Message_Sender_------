@@ -6,4 +6,8 @@ __pycache__/
 *.exe
 Message Sender.png
 GithHub上传操作.md
+config.json
+GithHub上传操作.md
 Message Sender.spec
+message-origin.py
+Message-Sender.ico
