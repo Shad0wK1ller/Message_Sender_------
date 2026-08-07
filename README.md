@@ -1,3 +1,5 @@
+<img width="398" height="470" alt="屏幕截图 2026-08-07 231502" src="https://github.com/user-attachments/assets/c0d9d177-39e6-4587-8371-1c7441631571" />
+
 # Message Sender
 
 智能消息发送器 - 批量发送预设消息的自动化工具
@@ -338,4 +340,4 @@ pyinstaller --onefile --windowed --name="Message Sender" --icon="Message-Sender.
 
 ---
 
-*最后更新 / Last Updated: 2026-08-06*
+*最后更新 / Last Updated: 2026-08-07*
