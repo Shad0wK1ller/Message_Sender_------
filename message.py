@@ -1,12 +1,14 @@
 # -*- coding: utf-8 -*-
 """
-智能消息发送器 v1.2 - 正式版
+智能消息发送器 v1.3 - 正式版
 - 系统原生窗口置顶（标题栏右键菜单）
 - 发送快捷键选择（双下拉框，支持自定义）
 - 随机发送模式
 - 窗口输入框定位功能
 - 全局快捷键控制
 - 多语言支持（中文/English）
+- 默认消息内嵌，不再依赖外部 txt 文件
+- 右下角显示默认文本或文件路径，点击路径可打开文件位置
 """
 
 import tkinter as tk
@@ -18,6 +20,7 @@ import os
 import json
 import threading
 import random
+import subprocess  # 用于打开文件位置
 
 # 尝试导入可选依赖
 try:
@@ -40,9 +43,7 @@ except ImportError:
 # ==================== 多语言字典 ====================
 LANG = {
     'zh': {
-        # 标题
-        'app_title': '智能消息发送器 v1.2',
-        # 主界面
+        'app_title': '智能消息发送器 v1.3',
         'msg_list': '📝 消息列表',
         'mode': '模式',
         'total_msgs': '共 {} 条消息',
@@ -66,7 +67,6 @@ LANG = {
         'choose_file_btn': '📂 选择消息文件',
         'reset_config_btn': '⚙️ 重置配置',
         'settings_btn': '⚙️',
-        # 设置界面
         'settings_title': '设置 - Settings',
         'lang_label': '🌐 语言 / Language',
         'lang_zh': '中文',
@@ -79,7 +79,6 @@ LANG = {
         'save_btn': '💾 保存',
         'cancel_btn': '❌ 取消',
         'hotkey_tip': '💡 点击【录制】后，在3秒内按下您要设置的快捷键组合（最多3个键）',
-        # 定位提示
         'locate_tip': '请在 5 秒内将鼠标移动到目标窗口上（不要点击），\n程序将自动捕获窗口。',
         'locate_countdown': '⏳ 5秒后捕获窗口，请移动鼠标到目标窗口...',
         'locate_searching': '🔍 正在窗口 [{}] 中查找输入框...',
@@ -91,8 +90,8 @@ LANG = {
         'locate_win32_error': 'win32gui 未安装，请运行: pip install pywin32',
         'locate_no_window': '未能获取到窗口，请重试',
         'locate_no_title': '所选窗口没有标题，请重新选择',
-        # 其他
         'file_label': '📄 {}',
+        'default_content': '默认文本',
         'choose_file_ask': '是否选择消息文件？\n\n点击【确定】选择您的消息文件\n点击【取消】使用默认消息文件',
         'msg_count': '共 {} 条消息',
         'no_messages': '⚠ 没有找到消息，请检查文件：{}',
@@ -124,9 +123,10 @@ LANG = {
         'record_none': '❌ 未检测到按键',
         'keyboard_error': 'keyboard 未安装，请运行: pip install keyboard',
         'closing_confirm': '正在发送中，确定要退出吗？',
+        'file_not_exist': '文件不存在',
     },
     'en': {
-        'app_title': 'Smart Message Sender v1.2',
+        'app_title': 'Smart Message Sender v1.3',
         'msg_list': '📝 Message List',
         'mode': 'Mode',
         'total_msgs': 'Total {} messages',
@@ -174,6 +174,7 @@ LANG = {
         'locate_no_window': 'Failed to get window, please retry',
         'locate_no_title': 'Selected window has no title, please reselect',
         'file_label': '📄 {}',
+        'default_content': 'Default Content',
         'choose_file_ask': 'Select message file?\n\nClick [OK] to choose your file\nClick [Cancel] to use default file',
         'msg_count': 'Total {} messages',
         'no_messages': '⚠ No messages found, check file: {}',
@@ -205,6 +206,7 @@ LANG = {
         'record_none': '❌ No key detected',
         'keyboard_error': 'keyboard not installed, please run: pip install keyboard',
         'closing_confirm': 'Sending in progress, are you sure you want to exit?',
+        'file_not_exist': 'File not found',
     }
 }
 
@@ -214,8 +216,60 @@ class MessageSenderApp:
         self.lang = 'zh'  # 默认中文
         self.text = LANG['zh']
         self.root.title(self.text['app_title'])
-        self.root.geometry("750x900")
+        self.root.geometry("800x900")
         self.root.resizable(True, True)
+        # ===== 设置窗口图标 =====
+        try:
+            self.root.iconbitmap('Message-Sender.ico')
+        except:
+            pass
+        
+        # ========== 内嵌默认消息 ==========
+        self.default_msgs_zh = [
+            "你好！很高兴认识你！😊",
+            "你好呀，今天过得怎么样？🌸",
+            "嗨！好久不见，最近还好吗？👋",
+            "早上好！新的一天加油哦！🌅",
+            "下午好！工作辛苦了，休息一下吧！☕",
+            "晚上好！今天过得开心吗？🌙",
+            "你好，请问有什么可以帮你的吗？🤝",
+            "很高兴见到你！希望我们能成为朋友！🌟",
+            "感谢你的帮助，真的很感激！🙏",
+            "祝你有美好的一天！🌈",
+            "你好！今天天气真不错！☀️",
+            "嗨！你的笑容真好看！😄",
+            "你好呀，很高兴和你聊天！💬",
+            "向你问好！愿你万事如意！🍀",
+            "哈喽！最近有什么新鲜事吗？✨",
+            "你好！欢迎来到我们的大家庭！🏠",
+            "早上好！今天也要元气满满！💪",
+            "下午好！享受这个美好的下午吧！🌿",
+            "晚上好！愿你有个好梦！🌙",
+            "感恩遇见你！祝你天天开心！❤️"
+        ]
+        self.default_msgs_en = [
+            "Hello! Nice to meet you! 😊",
+            "Hi there! How's your day going? 🌸",
+            "Hey! Long time no see, how have you been? 👋",
+            "Good morning! Have a great day ahead! 🌅",
+            "Good afternoon! Take a break, you've earned it! ☕",
+            "Good evening! Did you have a good day? 🌙",
+            "Hello! How can I help you today? 🤝",
+            "Nice to meet you! Hope we can be friends! 🌟",
+            "Thank you for your help! I really appreciate it! 🙏",
+            "Have a wonderful day! 🌈",
+            "Hello! The weather is lovely today! ☀️",
+            "Hey! You have a great smile! 😄",
+            "Hi! It's great to chat with you! 💬",
+            "Greetings! Wishing you all the best! 🍀",
+            "Hey there! Any news lately? ✨",
+            "Hello! Welcome to our family! 🏠",
+            "Good morning! Stay energetic today! 💪",
+            "Good afternoon! Enjoy this beautiful afternoon! 🌿",
+            "Good evening! Sweet dreams to you! 🌙",
+            "Grateful to meet you! Wishing you happiness every day! ❤️"
+        ]
+        # ===================================
         
         # 窗口置顶状态
         self.topmost_var = tk.BooleanVar(value=False)
@@ -243,9 +297,12 @@ class MessageSenderApp:
         # 语言设置 - 兼容旧配置
         lang_val = self.config.get('language', 'zh')
         if lang_val not in LANG:
-            lang_val = 'zh'  # 如果配置中不是 'zh' 或 'en'，默认中文
+            lang_val = 'zh'
         self.lang = lang_val
         self.text = LANG[self.lang]
+        
+        # ===== 新增：标记是否使用默认消息 =====
+        self.using_default_messages = True
         
         # 创建UI
         self.create_widgets()
@@ -265,7 +322,7 @@ class MessageSenderApp:
         else:
             print("⚠️ keyboard 未安装，全局快捷键功能不可用")
         
-        # 启动后弹窗选择消息文件
+        # 启动后弹窗选择消息文件（若为默认名称则询问）
         self.root.after(500, self.choose_message_file_on_startup)
         
         # 更新UI语言（初始）
@@ -277,7 +334,7 @@ class MessageSenderApp:
             'pre_delay': 3,
             'msg_interval': 1.0,
             'send_enter': True,
-            'message_file': 'messages_ZH.txt',
+            'message_file': '',  # 仅用于记录，但不再强制要求存在
             'encoding': 'UTF-8',
             'topmost': False,
             'loop_mode': True,
@@ -286,8 +343,7 @@ class MessageSenderApp:
             'send_modifier': '无',
             'send_main_key': 'Enter',
             'global_hotkey_start': 'ctrl+alt+1',
-            'global_hotkey_stop': 'ctrl+alt+2',
-            'language': 'zh',
+            'global_hotkey_stop': 'ctrl+alt+2'
         }
         
         if os.path.exists(self.config_file):
@@ -305,8 +361,9 @@ class MessageSenderApp:
     
     def choose_message_file_on_startup(self):
         """启动时选择消息文件"""
-        saved_path = self.config.get('message_file', 'messages_ZH.txt')
-        if saved_path != 'messages_ZH.txt' and saved_path != 'messages_EN.txt' and os.path.exists(saved_path):
+        saved_path = self.config.get('message_file', '')
+        # 如果已经保存了自定义路径且文件存在，不再询问
+        if saved_path and os.path.exists(saved_path):
             return
         
         result = messagebox.askyesno(
@@ -317,14 +374,12 @@ class MessageSenderApp:
         if result:
             self.choose_message_file()
         else:
-            lang = self.config.get('language', 'zh')
-            if lang == 'zh':
-                self.config['message_file'] = 'messages_ZH.txt'
-            else:
-                self.config['message_file'] = 'messages_EN.txt'
+            # 取消则使用默认消息
+            self.using_default_messages = True
+            self.config['message_file'] = ''
             self.save_config()
-            self.file_path_label.config(text=self.text['file_label'].format(self.config['message_file']))
             self.load_messages()
+            self.update_file_label()
     
     def save_config(self):
         """保存配置"""
@@ -387,128 +442,134 @@ class MessageSenderApp:
         title_frame = tk.Frame(self.root, bg='#2196F3', height=50)
         title_frame.pack(fill=tk.X)
         title_frame.pack_propagate(False)
-        
+
         self.title_label = tk.Label(title_frame, text="", font=('微软雅黑', 16, 'bold'), fg='white', bg='#2196F3')
         self.title_label.pack(side=tk.LEFT, padx=15, pady=10)
-        
-        self.topmost_btn = tk.Button(title_frame, text="📌 置顶", command=self.toggle_topmost,
-                                     font=('微软雅黑', 9, 'bold'), bg='#FFC107', fg='black',
-                                     cursor='hand2', relief=tk.FLAT, padx=10, pady=2)
-        self.topmost_btn.pack(side=tk.RIGHT, padx=10, pady=8)
-        
+
+        close_btn = tk.Button(title_frame, text="✕", command=self.on_closing,
+                            font=('微软雅黑', 11, 'bold'), bg='#2196F3', fg='white',
+                            cursor='hand2', relief=tk.FLAT, padx=8, pady=0,
+                            activebackground='#D32F2F')
+        close_btn.pack(side=tk.RIGHT, padx=5, pady=8)
+
         min_btn = tk.Button(title_frame, text="─", command=self.minimize_window,
                             font=('微软雅黑', 12, 'bold'), bg='#2196F3', fg='white',
                             cursor='hand2', relief=tk.FLAT, padx=8, pady=0,
                             activebackground='#1976D2')
         min_btn.pack(side=tk.RIGHT, padx=5, pady=8)
-        
-        close_btn = tk.Button(title_frame, text="✕", command=self.on_closing,
-                              font=('微软雅黑', 11, 'bold'), bg='#2196F3', fg='white',
-                              cursor='hand2', relief=tk.FLAT, padx=8, pady=0,
-                              activebackground='#D32F2F')
-        close_btn.pack(side=tk.RIGHT, padx=5, pady=8)
-        
+
+        self.topmost_btn = tk.Button(title_frame, text="📌 置顶", command=self.toggle_topmost,
+                                    font=('微软雅黑', 9, 'bold'), bg='#FFC107', fg='black',
+                                    cursor='hand2', relief=tk.FLAT, padx=10, pady=2)
+        self.topmost_btn.pack(side=tk.RIGHT, padx=10, pady=8)
+
+        self.settings_btn = tk.Button(title_frame, text="⚙️", command=self.open_settings,
+                                    font=('微软雅黑', 12), bg='#2196F3', fg='white',
+                                    cursor='hand2', relief=tk.FLAT, padx=8, pady=0,
+                                    activebackground='#1976D2')
+        self.settings_btn.pack(side=tk.RIGHT, padx=5, pady=8)
+
         # 主框架
         main_frame = tk.Frame(self.root, padx=10, pady=10)
         main_frame.pack(fill=tk.BOTH, expand=True)
-        
+
         # 消息预览区域
         self.preview_frame = tk.LabelFrame(main_frame, text="", font=('微软雅黑', 10, 'bold'))
         self.preview_frame.pack(fill=tk.BOTH, expand=True, pady=(0, 10))
-        
+
         info_frame = tk.Frame(self.preview_frame)
         info_frame.pack(fill=tk.X, padx=5, pady=5)
-        
+
         self.msg_count_label = tk.Label(info_frame, text="", font=('微软雅黑', 9), fg='gray')
         self.msg_count_label.pack(side=tk.LEFT)
-        
+
         self.mode_label = tk.Label(info_frame, text="", font=('微软雅黑', 9), fg='blue')
         self.mode_label.pack(side=tk.RIGHT)
-        
+
         self.message_text = scrolledtext.ScrolledText(self.preview_frame, height=10,
-                                                      font=('微软雅黑', 9), state='disabled')
+                                                    font=('微软雅黑', 9), state='disabled')
         self.message_text.pack(fill=tk.BOTH, expand=True, padx=5, pady=(0, 5))
-        
+
         # 控制面板
         self.control_frame = tk.LabelFrame(main_frame, text="", font=('微软雅黑', 10, 'bold'))
         self.control_frame.pack(fill=tk.X, pady=(0, 10))
-        
+
         # 第一行
         row1 = tk.Frame(self.control_frame)
         row1.pack(fill=tk.X, padx=10, pady=8)
-        
+
         self.send_count_label = tk.Label(row1, text="", font=('微软雅黑', 10))
         self.send_count_label.pack(side=tk.LEFT)
-        
+
         self.count_var = tk.StringVar(value="10")
         count_entry = tk.Entry(row1, textvariable=self.count_var, width=8, font=('微软雅黑', 10))
         count_entry.pack(side=tk.LEFT, padx=5)
-        
+
         self.location_btn = tk.Button(row1, text="", command=self.locate_input_box,
-                                      font=('微软雅黑', 9), bg='#FF9800', fg='white',
-                                      cursor='hand2', relief=tk.FLAT, padx=8, pady=2)
+                                    font=('微软雅黑', 9), bg='#FF9800', fg='white',
+                                    cursor='hand2', relief=tk.FLAT, padx=8, pady=2)
         self.location_btn.pack(side=tk.LEFT, padx=(10, 5))
-        
+
         self.location_display_label = tk.Label(row1, text="", font=('微软雅黑', 9), fg='gray')
         self.location_display_label.pack(side=tk.LEFT, padx=5)
-        
+
         # 第二行
         row2 = tk.Frame(self.control_frame)
         row2.pack(fill=tk.X, padx=10, pady=5)
-        
+
         self.delay_label = tk.Label(row2, text="", font=('微软雅黑', 10))
         self.delay_label.pack(side=tk.LEFT)
-        
+
         self.delay_var = tk.StringVar(value=str(self.config.get('pre_delay', 3)))
         delay_entry = tk.Entry(row2, textvariable=self.delay_var, width=6, font=('微软雅黑', 10))
         delay_entry.pack(side=tk.LEFT, padx=5)
-        
+
         self.sec1_label = tk.Label(row2, text="", font=('微软雅黑', 10))
         self.sec1_label.pack(side=tk.LEFT, padx=5)
-        
+
         self.interval_label = tk.Label(row2, text="", font=('微软雅黑', 10))
         self.interval_label.pack(side=tk.LEFT, padx=(15,0))
-        
+
         self.interval_var = tk.StringVar(value=str(self.config.get('msg_interval', 1.0)))
         interval_entry = tk.Entry(row2, textvariable=self.interval_var, width=6, font=('微软雅黑', 10))
         interval_entry.pack(side=tk.LEFT, padx=5)
-        
+
         self.sec2_label = tk.Label(row2, text="", font=('微软雅黑', 10))
         self.sec2_label.pack(side=tk.LEFT, padx=5)
-        
+
         # 第三行
         row3 = tk.Frame(self.control_frame)
         row3.pack(fill=tk.X, padx=10, pady=8)
-        
+
         self.enter_var = tk.BooleanVar(value=self.config.get('send_enter', True))
         self.auto_send_check = tk.Checkbutton(row3, text="", variable=self.enter_var,
-                                              font=('微软雅黑', 10))
+                                            font=('微软雅黑', 10))
         self.auto_send_check.pack(side=tk.LEFT)
 
         self.auto_loop_var = tk.BooleanVar(value=self.config.get('loop_mode', False))
         self.loop_check = tk.Checkbutton(row3, text="", variable=self.auto_loop_var,
-                                         command=self.on_loop_toggle, font=('微软雅黑', 10))
+                                        command=self.on_loop_toggle, font=('微软雅黑', 10))
         self.loop_check.pack(side=tk.LEFT, padx=(20,0))
-        
+
         self.random_var = tk.BooleanVar(value=self.config.get('random_mode', False))
         self.random_check = tk.Checkbutton(row3, text="", variable=self.random_var,
-                                           command=self.on_random_toggle, font=('微软雅黑', 10))
+                                        command=self.on_random_toggle, font=('微软雅黑', 10))
         self.random_check.pack(side=tk.LEFT, padx=(20,0))
-        
+
         # 第四行
         row4 = tk.Frame(self.control_frame)
         row4.pack(fill=tk.X, padx=10, pady=8)
-        
+
         self.send_hotkey_label = tk.Label(row4, text="", font=('微软雅黑', 10))
         self.send_hotkey_label.pack(side=tk.LEFT)
-        
+
         modifier_options = ['无', 'Ctrl', 'Shift', 'Alt', '其他']
         self.modifier_var = tk.StringVar(value=self.config.get('send_modifier', '无'))
         self.modifier_frame = tk.Frame(row4)
         self.modifier_frame.pack(side=tk.LEFT, padx=(5, 2))
         self.modifier_combo = ttk.Combobox(self.modifier_frame, textvariable=self.modifier_var,
-                                           values=modifier_options, width=10, state='readonly',
-                                           font=('微软雅黑', 10))
+                                        values=modifier_options, width=10, state='readonly',
+                                        font=('微软雅黑', 10))
         self.modifier_combo.pack(side=tk.LEFT)
         self.modifier_combo.bind('<<ComboboxSelected>>', self.on_modifier_selected)
         self.modifier_custom_entry = tk.Entry(self.modifier_frame, width=10, font=('微软雅黑', 10))
@@ -520,16 +581,16 @@ class MessageSenderApp:
             self.modifier_custom_entry.bind('<KeyRelease>', self.on_key_changed)
         else:
             self.modifier_custom_entry.pack_forget()
-        
+
         tk.Label(row4, text="+", font=('微软雅黑', 12, 'bold')).pack(side=tk.LEFT, padx=2)
-        
+
         main_key_options = ['Enter', 'S', 'V', 'A', 'C', 'X', 'Z', 'Space', 'Tab', 'Escape', '其他']
         self.main_key_var = tk.StringVar(value=self.config.get('send_main_key', 'Enter'))
         self.main_key_frame = tk.Frame(row4)
         self.main_key_frame.pack(side=tk.LEFT, padx=(2,5))
         self.main_key_combo = ttk.Combobox(self.main_key_frame, textvariable=self.main_key_var,
-                                           values=main_key_options, width=10, state='readonly',
-                                           font=('微软雅黑', 10))
+                                        values=main_key_options, width=10, state='readonly',
+                                        font=('微软雅黑', 10))
         self.main_key_combo.pack(side=tk.LEFT)
         self.main_key_combo.bind('<<ComboboxSelected>>', self.on_main_key_selected)
         self.main_key_custom_entry = tk.Entry(self.main_key_frame, width=10, font=('微软雅黑', 10))
@@ -541,61 +602,72 @@ class MessageSenderApp:
             self.main_key_custom_entry.bind('<KeyRelease>', self.on_key_changed)
         else:
             self.main_key_custom_entry.pack_forget()
-        
+
         self.key_display_label = tk.Label(row4, text="", font=('微软雅黑', 9, 'bold'), fg='#2196F3')
         self.key_display_label.pack(side=tk.LEFT, padx=10)
         self.update_key_display()
-        
+
         # 按钮区域
         btn_frame = tk.Frame(main_frame)
         btn_frame.pack(fill=tk.X, pady=5)
-        
+
         self.start_btn = tk.Button(btn_frame, text="", command=self.start_sending,
-                                   font=('微软雅黑', 12, 'bold'), bg='#4CAF50', fg='white',
-                                   height=2, cursor='hand2')
+                                font=('微软雅黑', 12, 'bold'), bg='#4CAF50', fg='white',
+                                height=2, cursor='hand2')
         self.start_btn.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0,5))
-        
+
         self.stop_btn = tk.Button(btn_frame, text="", command=self.stop_sending,
-                                  font=('微软雅黑', 12, 'bold'), bg='#f44336', fg='white',
-                                  height=2, cursor='hand2', state='disabled')
+                                font=('微软雅黑', 12, 'bold'), bg='#f44336', fg='white',
+                                height=2, cursor='hand2', state='disabled')
         self.stop_btn.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(5,0))
-        
+
         # 状态栏
         status_frame = tk.Frame(main_frame)
         status_frame.pack(fill=tk.X, pady=(10,0))
-        
+
         self.status_label = tk.Label(status_frame, text="", font=('微软雅黑', 10), fg='green', anchor='w')
         self.status_label.pack(side=tk.LEFT, fill=tk.X, expand=True)
-        
+
         self.progress_label = tk.Label(status_frame, text="0/0", font=('微软雅黑', 10), fg='blue')
         self.progress_label.pack(side=tk.RIGHT)
-        
+
         self.progress_bar = ttk.Progressbar(main_frame, length=100, mode='determinate')
         self.progress_bar.pack(fill=tk.X, pady=(5,0))
-        
-        # 底部按钮
+
+        # 底部按钮 - 路径标签占满剩余空间
         bottom_frame = tk.Frame(main_frame)
         bottom_frame.pack(fill=tk.X, pady=(10,0))
-        
+
         self.refresh_btn = tk.Button(bottom_frame, text="", command=self.load_messages,
-                                     font=('微软雅黑', 9), bg='#FFC107')
+                                    font=('微软雅黑', 9), bg='#FFC107')
         self.refresh_btn.pack(side=tk.LEFT, padx=(0,5))
-        
+
         self.choose_file_btn = tk.Button(bottom_frame, text="", command=self.choose_message_file,
-                                         font=('微软雅黑', 9), bg='#2196F3', fg='white')
+                                        font=('微软雅黑', 9), bg='#2196F3', fg='white')
         self.choose_file_btn.pack(side=tk.LEFT, padx=(0,5))
-        
+
         self.reset_config_btn = tk.Button(bottom_frame, text="", command=self.reset_config,
-                                          font=('微软雅黑', 9), bg='#9E9E9E', fg='white')
+                                        font=('微软雅黑', 9), bg='#9E9E9E', fg='white')
         self.reset_config_btn.pack(side=tk.LEFT, padx=(0,5))
-        
-        self.settings_btn = tk.Button(bottom_frame, text="⚙️", command=self.open_settings,
-                                      font=('微软雅黑', 12), bg='#607D8B', fg='white',
-                                      cursor='hand2', relief=tk.FLAT, padx=10, pady=0)
-        self.settings_btn.pack(side=tk.LEFT, padx=(0,5))
-        
-        self.file_path_label = tk.Label(bottom_frame, text="", font=('微软雅黑', 8), fg='gray')
-        self.file_path_label.pack(side=tk.RIGHT)
+
+        # 右侧路径标签 - 使用 side=LEFT + fill=tk.X + expand=True 占满剩余空间
+        self.file_path_label = tk.Label(bottom_frame, text="", font=('微软雅黑', 8), 
+                                        fg='gray', cursor='hand2', anchor='w',
+                                        wraplength=0)  # wraplength=0 允许自动换行
+        self.file_path_label.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(10, 5))
+
+        # 绑定鼠标悬停事件
+        self.file_path_label.bind('<Enter>', self.on_label_enter)
+        self.file_path_label.bind('<Leave>', self.on_label_leave)
+    
+    def on_label_enter(self, event):
+        """鼠标进入标签时显示下划线"""
+        if self.file_path_label.cget('fg') == 'blue':
+            self.file_path_label.config(font=('微软雅黑', 8, 'underline'))
+    
+    def on_label_leave(self, event):
+        """鼠标离开标签时取消下划线"""
+        self.file_path_label.config(font=('微软雅黑', 8))
     
     def update_ui_language(self):
         """更新所有UI文字为当前语言"""
@@ -627,12 +699,60 @@ class MessageSenderApp:
         self.refresh_btn.config(text=t['refresh_btn'])
         self.choose_file_btn.config(text=t['choose_file_btn'])
         self.reset_config_btn.config(text=t['reset_config_btn'])
-        self.settings_btn.config(text=t['settings_btn'])
-        self.file_path_label.config(text=t['file_label'].format(self.config.get('message_file', 'messages_ZH.txt')))
+        # 更新文件标签
+        self.update_file_label()
         # 更新模式标签
         self.update_mode_label()
         # 更新键盘显示
         self.update_key_display()
+    
+    def update_file_label(self):
+        """更新右下角的文件路径标签"""
+        if self.using_default_messages:
+            default_text = self.text.get('default_content', '默认文本')
+            self.file_path_label.config(text=f"📄 {default_text}", fg='gray')
+            self.file_path_label.unbind('<Button-1>')
+        else:
+            path = self.config.get('message_file', '')
+            if os.path.exists(path):
+                # 路径左对齐显示，自动换行
+                self.file_path_label.config(text=f"📄 {path}", fg='blue', cursor='hand2', anchor='w')
+                self.file_path_label.unbind('<Button-1>')
+                self.file_path_label.bind('<Button-1>', lambda e: self.open_file_location(path))
+            else:
+                self.file_path_label.config(text=f"📄 {path} ({self.text.get('file_not_exist', '文件不存在')})", 
+                                            fg='red', anchor='w')
+                self.file_path_label.unbind('<Button-1>')
+
+    def truncate_path(self, path, max_width=55):
+        """截断路径，从开头显示，如果太长末尾显示..."""
+        # 获取标签可用宽度（根据窗口宽度调整）
+        # 使用固定最大字符数，简单有效
+        if len(path) <= max_width:
+            return path
+        else:
+            return path[:max_width] + "..."
+    
+    def open_file_location(self, file_path):
+        """在资源管理器中打开并选中文件（仅Windows）"""
+        if not os.path.exists(file_path):
+            return
+        if os.name == 'nt':
+            try:
+                # 使用列表参数避免 shell 解析问题
+                subprocess.Popen(['explorer', '/select,', os.path.normpath(file_path)])
+            except Exception as e:
+                messagebox.showerror("错误", f"无法打开文件位置: {e}")
+        else:
+            # macOS/Linux 简易处理：打开所在目录
+            try:
+                import platform
+                if platform.system() == 'Darwin':
+                    subprocess.Popen(['open', os.path.dirname(file_path)])
+                else:
+                    subprocess.Popen(['xdg-open', os.path.dirname(file_path)])
+            except:
+                pass
     
     def update_mode_label(self):
         if self.random_var.get():
@@ -650,7 +770,7 @@ class MessageSenderApp:
         
         settings_window = tk.Toplevel(self.root)
         settings_window.title(self.text['settings_title'])
-        settings_window.geometry("650x500")
+        settings_window.geometry("700x600")
         settings_window.resizable(False, False)
         settings_window.transient(self.root)
         settings_window.grab_set()
@@ -698,25 +818,24 @@ class MessageSenderApp:
         def on_lang_select(event):
             selected = lang_combo.get()
             if selected == '中文':
-                self.lang_var.set('zh')
                 self.lang = 'zh'
             else:
-                self.lang_var.set('en')
                 self.lang = 'en'
             self.text = LANG[self.lang]
-            # 更新主界面UI
+            # 更新主界面UI（文字）
             self.update_ui_language()
             # 更新设置窗口标题
             if self.settings_window and self.settings_window.winfo_exists():
                 self.settings_window.title(self.text['settings_title'])
-            # 更新消息文件
-            if self.lang == 'zh':
-                self.config['message_file'] = 'messages_ZH.txt'
+            # 根据是否使用默认消息决定是否重载消息
+            if self.using_default_messages:
+                # 当前使用默认消息，直接切换内嵌消息列表
+                self.load_messages()  # 内部使用self.lang
             else:
-                self.config['message_file'] = 'messages_EN.txt'
-            self.save_config()
-            self.file_path_label.config(text=self.text['file_label'].format(self.config['message_file']))
-            self.load_messages()
+                # 已选择自定义文件，仅刷新界面文字，不改变消息内容
+                # 但可能需要重新读取文件（如果用户切换语言后想加载对应语言的文件？不，我们保持文件不变）
+                # 这里不重载消息，只更新文件标签
+                self.update_file_label()
             self.update_status(self.text['lang_switched'].format(self.text['lang_zh'] if self.lang=='zh' else self.text['lang_en']), 'green')
         lang_combo.bind('<<ComboboxSelected>>', on_lang_select)
         
@@ -1116,7 +1235,7 @@ class MessageSenderApp:
             return (modifier.lower(), main_key) if main_key else None
     
     def choose_message_file(self):
-        current_file = self.config.get('message_file', 'messages_ZH.txt')
+        current_file = self.config.get('message_file', '')
         initial_dir = os.path.dirname(current_file)
         if not initial_dir or not os.path.exists(initial_dir):
             initial_dir = os.getcwd()
@@ -1127,7 +1246,7 @@ class MessageSenderApp:
             abs_path = os.path.abspath(file_path).replace('\\', '/')
             self.config['message_file'] = abs_path
             self.save_config()
-            self.file_path_label.config(text=self.text['file_label'].format(abs_path))
+            # 加载消息，会设置 using_default_messages = False
             self.load_messages()
             self.update_status(self.text['file_switched'].format(os.path.basename(abs_path)), 'green')
     
@@ -1146,21 +1265,47 @@ class MessageSenderApp:
         self.root.iconify()
     
     def load_messages(self):
-        file_path = self.config.get('message_file', 'messages_ZH.txt')
-        if not os.path.exists(file_path):
-            self.create_sample_file()
-        self.messages = []
-        encodings = ['gbk', 'utf-8', 'gb2312', 'utf-8-sig']
-        for encoding in encodings:
-            try:
-                with open(file_path, 'r', encoding=encoding) as f:
-                    for line in f:
-                        line = line.strip()
-                        if line and not line.startswith('#'):
-                            self.messages.append(line)
-                break
-            except:
-                continue
+        """加载消息，优先读取外部文件，若不存在则使用内嵌默认消息"""
+        file_path = self.config.get('message_file', '').strip()
+        use_default = False
+
+        # 判断是否应该使用默认消息
+        if not file_path or file_path in ('messages_ZH.txt', 'messages_EN.txt'):
+            use_default = True
+        elif not os.path.exists(file_path):
+            messagebox.showwarning(self.text['warning_title'],
+                                   f"文件 {file_path} 不存在，将使用默认消息。")
+            use_default = True
+        else:
+            # 尝试读取文件
+            self.messages = []
+            encodings = ['gbk', 'utf-8', 'gb2312', 'utf-8-sig']
+            for encoding in encodings:
+                try:
+                    with open(file_path, 'r', encoding=encoding) as f:
+                        for line in f:
+                            line = line.strip()
+                            if line and not line.startswith('#'):
+                                self.messages.append(line)
+                    break
+                except:
+                    continue
+            if not self.messages:
+                messagebox.showinfo(self.text['info_title'], "消息文件为空，已加载默认消息。")
+                use_default = True
+            else:
+                use_default = False
+
+        if use_default:
+            self.using_default_messages = True
+            if self.lang == 'zh':
+                self.messages = self.default_msgs_zh.copy()
+            else:
+                self.messages = self.default_msgs_en.copy()
+        else:
+            self.using_default_messages = False
+
+        # 更新UI
         self.message_text.config(state='normal')
         self.message_text.delete('1.0', tk.END)
         if self.messages:
@@ -1172,45 +1317,11 @@ class MessageSenderApp:
         self.msg_count_label.config(text=self.text['total_msgs'].format(len(self.messages)))
         self.update_mode_label()
         self.update_status(self.text['total_msgs'].format(len(self.messages)), 'green')
+        self.update_file_label()
     
     def create_sample_file(self):
-        file_path = self.config.get('message_file', 'messages_ZH.txt')
-        if 'EN' in file_path.upper():
-            content = """# Message File Example
-# One message per line, lines starting with # are comments
-
-Hello! This is message 1.
-This is message 2.
-This is message 3.
-This is message 4.
-This is message 5.
-This is message 6.
-This is message 7.
-This is message 8.
-This is message 9.
-This is message 10.
-"""
-        else:
-            content = """# 消息文件示例
-# 每行一条消息，# 开头的是注释行
-
-你好！这是第1条消息。
-这是第2条消息。
-这是第3条消息。
-这是第4条消息。
-这是第5条消息。
-这是第6条消息。
-这是第7条消息。
-这是第8条消息。
-这是第9条消息。
-这是第10条消息。
-"""
-        try:
-            with open(file_path, 'w', encoding='utf-8') as f:
-                f.write(content)
-        except:
-            with open(file_path, 'w', encoding='gbk') as f:
-                f.write(content)
+        """保留此函数但不自动调用，仅供用户手动创建示例文件（如通过菜单）"""
+        pass
     
     def reset_config(self):
         """主界面 - 重置除全局快捷键外的所有配置"""
@@ -1239,21 +1350,17 @@ This is message 10.
             self.main_key_custom_entry.pack_forget()
             self.main_key_custom_entry.delete(0, tk.END)
             
-            # 重置消息文件（根据语言）
-            if self.lang == 'zh':
-                self.config['message_file'] = 'messages_ZH.txt'
-            else:
-                self.config['message_file'] = 'messages_EN.txt'
+            # 重置消息文件为空（触发默认消息）
+            self.config['message_file'] = ''
+            self.save_config()
             
             self.target_window_handle = None
             self.target_input_pos = None
             self.target_window_title = "未定位"
             self.location_display_label.config(text=self.text['not_located'], fg='gray')
             
-            self.save_config()
             self.update_key_display()
-            self.file_path_label.config(text=self.text['file_label'].format(self.config['message_file']))
-            self.load_messages()
+            self.load_messages()   # 会使用默认消息
             self.update_status(self.text['reset_success'], 'green')
             messagebox.showinfo(self.text['info_title'], self.text['reset_success'])
     
