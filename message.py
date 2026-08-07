@@ -16,6 +16,7 @@ from tkinter import scrolledtext, messagebox, ttk, filedialog
 import pyautogui
 import pyperclip
 import time
+import sys
 import os
 import json
 import threading
@@ -213,14 +214,22 @@ LANG = {
 class MessageSenderApp:
     def __init__(self, root):
         self.root = root
-        self.lang = 'zh'  # 默认中文
+        self.lang = 'zh'
         self.text = LANG['zh']
         self.root.title(self.text['app_title'])
         self.root.geometry("800x900")
         self.root.resizable(True, True)
-        # ===== 设置窗口图标 =====
+        
+        # ===== 设置窗口图标（兼容打包） =====
         try:
-            self.root.iconbitmap('Message-Sender.ico')
+            # 判断是否被打包
+            if hasattr(sys, '_MEIPASS'):
+                icon_path = os.path.join(sys._MEIPASS, 'Message-Sender.ico')
+            else:
+                icon_path = 'Message-Sender.ico'
+            
+            if os.path.exists(icon_path):
+                self.root.iconbitmap(icon_path)
         except:
             pass
         
